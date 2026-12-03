@@ -284,8 +284,6 @@ def order_detail(request, order_number):
     subject = quote(f'Help with order {order.order_number}')
     support_mailto = f'mailto:{settings.DEFAULT_FROM_EMAIL}?subject={subject}'
     context = {'order': order, 'support_mailto': support_mailto}
-    print("subject : ", subject)
-    print("support_mailto : ", support_mailto)
     return render(request, 'orders/order_detail.html', context)
 
 

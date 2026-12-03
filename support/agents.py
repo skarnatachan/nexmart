@@ -213,15 +213,11 @@ def execute_tool(tool_name, tool_input, conversation_id=None):
 
     if tool_name == "escalate_to_manager":     # Tidak memiliki function at tools.py
         case_summary = tool_input["case_summary"]
-        print("case_summary : ", case_summary)
         decision = run_manager_agent(case_summary, conversation_id)
-        print("decision : ", decision)
         return decision
 
     if tool_name == 'assess_fraud_risk':
-        print("Consulting risk agent for user==>", user.id)
         verdict = run_risk_agent(user.id, conversation_id)
-        print("risk verdict==>", verdict)
         return verdict
 
     if tool_name == 'get_customer_risk_profile':
@@ -233,8 +229,6 @@ def execute_tool(tool_name, tool_input, conversation_id=None):
 
 # Agent Loop --> while loop that loops until the task is done
 def run_support_agent(user_message, conversation_id, order_number, user_id):
-    print("Run Support agent")
-    print("=================")
     conv = Conversation.objects.get(id=conversation_id)
     conversation_messages = []
     for msg in conv.messages.order_by("created_at"):
@@ -242,9 +236,6 @@ def run_support_agent(user_message, conversation_id, order_number, user_id):
             "role": msg.role,
             "content": msg.content
         })
-    print("conversation_messages : ", conversation_messages)
-    print("order_number : ", order_number)
-    print("user_id : ", user_id)
     while True:
         # send this conversation to LLM
         response = client.messages.create(
@@ -254,36 +245,16 @@ def run_support_agent(user_message, conversation_id, order_number, user_id):
             tools=SUPPORT_TOOLS,
             messages=conversation_messages
         )
-        print("response : ", response)
-        print("type(response) : ", type(response))
         if response.stop_reason == 'tool_use':
             tool_result = []
-            print("response.content : ", response.content)
-            print("type(response.content) : ", type(response.content))
             for block in response.content:
-                print("block: ", block)
-                print("type(block) : ", type(block))
                 if block.type == 'tool_use':
                     # log tool call
                     AgentLog.objects.create(conversation=conv, event_type="tool_call", message=f"Calling tool {block.name} with {block.input}")
-                    print("block.name : ", block.name)
-                    print("type(block.name) : ", type(block.name))
-                    print("block.input : ", block.input)
-                    print("type(block.input) : ", type(block.input))
-                    print("conversation_id : ", conversation_id)
-                    print("type(conversation_id) : ", type(conversation_id))
                     # execute the tool
                     result = execute_tool(block.name, block.input, conversation_id)
-                    print("result", result)
-                    print("type(result) : ", type(result))
                     # log tool result
                     AgentLog.objects.create(conversation=conv, event_type="tool_result", message=f"{block.name} returned: {str(result)[:200]}")
-                    print("block.name : ", block.name)
-                    print("type(block.name) : ", type(block.name))
-                    print("block.input : ", block.input)
-                    print("type(block.input) : ", type(block.input))
-                    print("conversation_id : ", conversation_id)
-                    print("type(conversation_id) : ", type(conversation_id))
                     tool_result.append({
                         "type": "tool_result",
                         "tool_use_id": block.id,
@@ -301,15 +272,10 @@ def run_support_agent(user_message, conversation_id, order_number, user_id):
             final_reply = _extract_text(response)
             # log final reply (pushed live to the dashboard by support/signals.py on save)
             AgentLog.objects.create(conversation=conv, event_type="final", message=final_reply)
-            print("Running raw implementation")
             return final_reply
             # return response.content[0].text
 
 def run_manager_agent(case_summary, conversation_id):
-    print("Run Manager agent")
-    print("=================")
-    print("case_summary : ", case_summary)
-    print("conversation_id : ", conversation_id)
     conv = Conversation.objects.get(id=conversation_id)
     AgentLog.objects.create(conversation=conv, event_type="manager", message=f"Case received for review: {case_summary[:200]}")
     manager_messages = [
@@ -350,9 +316,6 @@ def run_manager_agent(case_summary, conversation_id):
 
 
 def run_risk_agent(user_id, conversation_id):
-    print("Run RISK agent")
-    print("==============")
-    print("user_id : ", user_id)
     conv = Conversation.objects.get(id=conversation_id)
     # log assessment started
     AgentLog.objects.create(conversation=conv, event_type="risk", message=f"Starting fraud assessment for user {user_id}")
@@ -367,21 +330,12 @@ def run_risk_agent(user_id, conversation_id):
             tools=RISK_TOOLS,
             messages=risk_messages
         )
-        print("response : ", response)
-        print("response.stop_reason : ", response.stop_reason)
-        print("response.content : ", response.content)
         if response.stop_reason == 'tool_use':
             tool_result = []
             for block in response.content:
-                print("block : ", block)
                 if block.type == "tool_use":
                     AgentLog.objects.create(conversation=conv, event_type="risk", message=f"Calling {block.name} to get customer risk profile...")
                     result = execute_tool(block.name, block.input, conversation_id)
-                    print("block.type : ", block.type)
-                    print("block.name : ", block.name)
-                    print("block.input : ", block.input)
-                    print("block.id : ", block.id)
-                    print("result : ", result)
                     tool_result.append({
                         "type": "tool_result",
                         "tool_use_id": block.id,

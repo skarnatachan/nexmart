@@ -15,11 +15,7 @@ from .event_queue import subscribe, unsubscribe
 @login_required
 @require_http_methods(["GET", "POST"])
 def chat(request, order_number):
-    print("chat function called")
-    print("====================")
-    print("order_number : ", order_number)
     if request.method == 'GET':
-        print("request.method : ", request.method)
         # Previous messages for this user + order, oldest first. Scoped to request.user,
         # so another customer's order number is a 404, never their history.
         order = get_object_or_404(Order, order_number=order_number, user=request.user)
@@ -32,15 +28,8 @@ def chat(request, order_number):
             ]
         return JsonResponse({"messages": history})
     if request.method == 'POST':
-        print("request.method : ", request.method)
         data = json.loads(request.body)
-        print("request.body : ", request.body)
-        print("type(request.body) : ", type(request.body))
         user_message = data.get("messages")
-        print("data : ", data)
-        print("type(data) : ", type(data))
-        print("user_message : ", user_message)
-        print("type(user_message) : ", type(user_message))
         if not user_message:
             return JsonResponse({"error": "Empty message"}, status=400)
         order = get_object_or_404(Order, order_number=order_number, user=request.user)
@@ -48,10 +37,6 @@ def chat(request, order_number):
         Message.objects.create(conversation=conversation, role="user", content=user_message)
         # send user message and conversation to LLM
         reply = run_support_agent(user_message, conversation.id, order_number, request.user.id)
-        print("order_number : ", order_number)
-        print("request.user.id : ", request.user.id)
-        print("reply : ", reply)
-        print("type(reply) : ", type(reply))
         # store the LLM reply
         Message.objects.create(conversation=conversation, role="assistant", content=reply)
         return JsonResponse({"reply": reply})

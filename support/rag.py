@@ -64,13 +64,11 @@ def load_documents():
     if documents:
         collection.add(documents=documents, ids=ids)
 
-    print(f"Loaded {len(documents)} chunks into ChromaDB")
 
 
 
 def search_knowledge_base(query):
     results = collection.query(query_texts=[query], n_results=3)
-    print("DEBUG RESULTS:", results["documents"])
     if not results["documents"][0]:
         return "No relevant information found in company documents."
 

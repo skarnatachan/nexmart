@@ -17,8 +17,6 @@ def _order_not_found(order_number):
 
 
 def get_order_details(order_number):
-    print("Run tool : get_order_details")
-    print("============================")
     try:
         order = Order.objects.get(order_number=order_number)
     except Order.DoesNotExist:
@@ -46,8 +44,6 @@ def get_order_details(order_number):
         }
 
 def get_refund_history(user_id):
-    print("Run tool : get_refund_history")
-    print("============================")
     user = User.objects.get(pk=user_id)
     refunds = RefundRequest.objects.filter(user=user).select_related("order", "order_item").order_by("-refund_date")
     refund_history = []
@@ -65,8 +61,6 @@ def get_refund_history(user_id):
     }
 
 def check_delivery_status(order_number, tracking_number):
-    print("Run tool : check_delivery_status")
-    print("============================")
     default_response = {
         "status": "Unknown",
         "last_location": "Tracking info unavailable",
@@ -90,8 +84,6 @@ def check_delivery_status(order_number, tracking_number):
     return default_response
 
 def get_customer_risk_profile(user_id):
-    print("Run tool : get_customer_risk_profile")
-    print("============================")
     # Internal/staff-side tool: user_id must come from the server (the
     # conversation's user), never from model-supplied tool input.
     refunds = RefundRequest.objects.filter(user_id=user_id)

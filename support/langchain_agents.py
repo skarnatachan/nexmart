@@ -33,7 +33,6 @@ def run_support_agent_langchain(user_message, conversation_id):
     @wrap_tool_call
     def log_tool_calls_middleware(request, handler):
         # Before tool execution
-        print("About to call a tool")
         tool_name = request.tool_call["name"]
         tool_args = request.tool_call["args"]
 
@@ -43,7 +42,6 @@ def run_support_agent_langchain(user_message, conversation_id):
         result = handler(request) # this is where the tools are being executed
 
         # After tool execution
-        print("Tool call finished")
 
         # log tool result
         AgentLog.objects.create(conversation=conv, event_type="tool_result", message=f"{tool_name} returned: {str(result.content)[:200]}")
@@ -66,7 +64,6 @@ def run_support_agent_langchain(user_message, conversation_id):
     # Save final reply to AgentLog
     AgentLog.objects.create(conversation=conv, event_type="final", message=final_reply)
 
-    print("Running LangChain implementation")
     return final_reply
 
 
@@ -133,5 +130,4 @@ def run_risk_agent_langchain(user_id, conversation_id):
     verdict = result["messages"][-1].content
 
     AgentLog.objects.create(conversation=conv, event_type="risk", message=f"Verdict: {verdict[:200]}")
-    print("Verdict==>: ", verdict)
     return verdict
