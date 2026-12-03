@@ -149,7 +149,7 @@ def _purchased_variant(user, product):
     item = (OrderItem.objects
             .filter(order__user=user, order__status__in=PURCHASED_STATUSES,
                     product__product_name=product.product_name)
-            .select_related('product').order_by('-order__created_at').first())
+            .select_related('product').order_by('-order__order_date').first())
     return item.product if item else None
 
 

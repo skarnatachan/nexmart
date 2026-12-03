@@ -3,6 +3,7 @@ import uuid
 from django.conf import settings
 from django.db import models, transaction
 from django.db.models import F
+from django.utils import timezone
 
 from store.models import Product
 
@@ -32,9 +33,9 @@ class Order(models.Model):
         ('failed', 'Failed'),
         ('refunded', 'Refunded'),
     )
-
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='orders')
     order_number = models.CharField(max_length=20, unique=True, default=generate_order_number, editable=False)
+    order_date = models.DateTimeField(auto_now_add=True, blank=True, null=True)
     first_name = models.CharField(max_length=100)
     last_name = models.CharField(max_length=100)
     email = models.EmailField()
@@ -44,6 +45,9 @@ class Order(models.Model):
     country = models.CharField(max_length=100)
     zip_code = models.CharField(max_length=20)
     order_note = models.TextField(blank=True)
+    carrier = models.CharField(max_length=100, blank=True)
+    tracking_number = models.CharField(max_length=100, blank=True)
+    paid = models.BooleanField(default=False)
     payment_method = models.CharField(max_length=20, choices=PAYMENT_CHOICES, default='paypal')
     paypal_order_id = models.CharField(max_length=64, blank=True)
     transaction_id = models.CharField(max_length=64, blank=True)
@@ -56,7 +60,7 @@ class Order(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['-created_at']
+        ordering = ['-order_date']
 
     def __str__(self):
         return self.order_number
@@ -83,6 +87,17 @@ class Order(models.Model):
             self.status = order.status
             return True
 
+    @property
+    def has_tracking(self):
+        return bool(self.carrier and self.tracking_number)
+
+    @property
+    def tracking_data(self):
+        """Latest known shipment status for this order's tracking_number, if any has been recorded."""
+        if not self.tracking_number:
+            return None
+        return TrackingData.objects.filter(tracking_number=self.tracking_number).order_by('-last_update').first()
+
 
 class OrderItem(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='items')
@@ -99,3 +114,69 @@ class OrderItem(models.Model):
 
     def __str__(self):
         return f"{self.product_name} x {self.quantity}"
+
+    @property
+    def requested_refund_quantity(self):
+        """Quantity of this item already covered by a pending or approved refund request."""
+        total = self.refund_requests.filter(status__in=['pending', 'approved']).aggregate(
+            total=models.Sum('quantity'))['total']
+        return total or 0
+
+    @property
+    def refundable_quantity(self):
+        return max(self.quantity - self.requested_refund_quantity, 0)
+
+    @property
+    def can_refund(self):
+        return self.order.payment_status == 'paid' and self.refundable_quantity > 0
+
+    @property
+    def active_refund_request(self):
+        """Most recent non-rejected refund request for this item, if any."""
+        return self.refund_requests.exclude(status='reject').order_by('-refund_date').first()
+
+
+class RefundRequest(models.Model):
+    STATUS_CHOICES = (
+        ('pending', 'Pending'),
+        ('approved', 'Approved'),
+        ('reject', 'Reject'),
+    )
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='refund_requests')
+    order_item = models.ForeignKey(OrderItem, on_delete=models.CASCADE, related_name='refund_requests')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='refund_requests')
+    refund_date = models.DateTimeField(auto_now_add=True, blank=True, null=True)
+    quantity = models.PositiveIntegerField()
+    reason = models.TextField()
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-refund_date']
+
+    def __str__(self):
+        return f"Refund for Order# {self.order.order_number} - {self.status}"
+
+
+class TrackingData(models.Model):
+    STATUS_CHOICES = (
+        ('in_transit', 'In transit'),
+        ('delay', 'Delay'),
+        ('delivered', 'Delivered'),
+    )
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES)
+    last_location = models.CharField(max_length=100, blank=True, null=True)
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='tracking_data', blank=True, null=True)
+    tracking_number = models.CharField(max_length=100, blank=True)
+    last_update = models.DateTimeField(default=timezone.now, blank=True, null=True)
+    estimated_delivery = models.CharField(max_length=20, blank=True, null=True)
+    delay_reason = models.CharField(max_length=100, blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-last_update']
+
+    def __str__(self):
+        return f"{self.tracking_number} - {self.estimated_delivery}"

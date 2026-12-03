@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% load humanize %}
+{% block title %}Request a refund - Nexmart{% endblock title %}
+{% block main_width %}max-w-2xl{% endblock main_width %}
+{% block content %}
+    <section class="py-4 antialiased md:py-8">
+        <h1 class="mb-6 text-2xl font-bold text-heading">Request a refund</h1>
+
+        <div class="mb-6 flex items-center gap-3 rounded-base border border-default bg-neutral-primary-soft p-4">
+            {% if item.product.product_image %}
+                <img src="{{ item.product.product_image.url }}" alt="{{ item.product_name }}"
+                     class="h-14 w-14 shrink-0 rounded-base border border-default object-cover"/>
+            {% else %}
+                <div class="h-14 w-14 shrink-0 rounded-base border border-default bg-neutral-secondary-medium"></div>
+            {% endif %}
+            <div class="min-w-0 flex-1 text-sm">
+                <p class="font-medium text-heading">{{ item.product_name }}</p>
+                <p class="text-xs text-body-subtle">Size: {{ item.size }} · Color: {{ item.color|title }} · Ordered qty: {{ item.quantity }}</p>
+                <p class="mt-1 text-xs text-body-subtle">Order {{ order.order_number }} · $ {{ item.sub_total|intcomma }}</p>
+            </div>
+        </div>
+
+        <form method="post" class="rounded-base border border-default bg-neutral-primary-soft p-6 sm:p-8">
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+                <div class="mb-4 rounded-base border border-danger-subtle bg-danger-soft p-3 text-sm text-fg-danger-strong">
+                    {{ form.non_field_errors }}
+                </div>
+            {% endif %}
+            <div>
+                <label for="{{ form.quantity.id_for_label }}" class="label">Quantity to refund</label>
+                {{ form.quantity }}
+                <p class="helper-text">Up to {{ item.refundable_quantity }} unit{{ item.refundable_quantity|pluralize }} can be refunded.</p>
+                {% for error in form.quantity.errors %}<p class="helper-text text-fg-danger">{{ error }}</p>{% endfor %}
+            </div>
+            <div class="mt-4">
+                <label for="{{ form.reason.id_for_label }}" class="label">Reason for refund</label>
+                {{ form.reason }}
+                {% for error in form.reason.errors %}<p class="helper-text text-fg-danger">{{ error }}</p>{% endfor %}
+            </div>
+            <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
+                <a href="{% url 'order_detail' order.order_number %}" class="btn-secondary text-center">Cancel</a>
+                <button type="submit" class="btn-primary cursor-pointer">Submit refund request</button>
+            </div>
+        </form>
+    </section>
+{% endblock content %}

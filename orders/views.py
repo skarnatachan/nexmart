@@ -1,6 +1,7 @@
 import json
 import logging
 from decimal import Decimal
+from urllib.parse import quote
 
 from django.conf import settings
 from django.contrib import messages
@@ -14,7 +15,7 @@ from django.views.decorators.http import require_POST
 from account.models import UserProfile
 from carts.models import calculate_taxes, get_cart
 from store.models import Product
-from .forms import CheckoutForm
+from .forms import CheckoutForm, RefundRequestForm
 from . import paypal, tasks
 from .models import Order, OrderItem
 
@@ -27,7 +28,7 @@ def _send_confirmation(request, order):
         'order_number': order.order_number,
         'payment_method': order.get_payment_method_display(),
         'transaction_id': order.transaction_id,
-        'order_date': order.created_at.strftime('%b %d, %Y %H:%M'),
+        'order_date': order.order_date.strftime('%b %d, %Y %H:%M'),
         'status': order.get_status_display(),
         'payment_status': order.get_payment_status_display(),
         'address_lines': [order.address, f'{order.city}, {order.zip_code}', order.country],
@@ -143,10 +144,11 @@ def checkout(request):
         request.session['pending_order_id'] = order.pk
         return redirect('payment', order_number=order.order_number)
 
-    return render(request, 'orders/checkout.html', {
+    context = {
         'form': form, 'cart_items': cart_items,
         'subtotal': subtotal, 'taxes': taxes, 'total': total,
-    })
+    }
+    return render(request, 'orders/checkout.html', context)
 
 
 def _confirm_order(request, order, *, paid=False, transaction_id='', strict_stock=True):
@@ -207,11 +209,12 @@ def payment(request, order_number):
         messages.success(request, f'Order {order.order_number} placed successfully.')
         return redirect('order_complete', order_number=order.order_number)
 
-    return render(request, 'orders/payment.html', {
+    context = {
         'order': order, 'uses_paypal': uses_paypal and paypal.is_configured(),
         'paypal_misconfigured': uses_paypal and not paypal.is_configured(),
         'paypal_client_id': settings.PAYPAL_CLIENT_ID, 'paypal_currency': settings.PAYPAL_CURRENCY,
-    })
+    }
+    return render(request, 'orders/payment.html', context)
 
 
 def _awaiting_order_or_404(request, order_number):
@@ -271,18 +274,50 @@ def paypal_capture(request, order_number):
 @login_required
 def order_complete(request, order_number):
     order = get_object_or_404(Order, order_number=order_number, user=request.user)
-    return render(request, 'orders/order_complete.html', {'order': order})
+    context = {'order': order}
+    return render(request, 'orders/order_complete.html', context)
 
 
 @login_required
 def order_detail(request, order_number):
     order = get_object_or_404(Order, order_number=order_number, user=request.user)
-    return render(request, 'orders/order_detail.html', {'order': order})
+    subject = quote(f'Help with order {order.order_number}')
+    support_mailto = f'mailto:{settings.DEFAULT_FROM_EMAIL}?subject={subject}'
+    context = {'order': order, 'support_mailto': support_mailto}
+    print("subject : ", subject)
+    print("support_mailto : ", support_mailto)
+    return render(request, 'orders/order_detail.html', context)
 
 
 @login_required
 def order_list(request):
-    return render(request, 'orders/order_list.html', {'orders': Order.objects.filter(user=request.user)})
+    context = {'orders': Order.objects.filter(user=request.user)}
+    return render(request, 'orders/order_list.html', context)
+
+
+@login_required
+def refund_request_create(request, order_number, item_id):
+    order = get_object_or_404(Order, order_number=order_number, user=request.user)
+    item = get_object_or_404(OrderItem, pk=item_id, order=order)
+    if not item.can_refund:
+        messages.error(request, 'This item is not eligible for a refund.')
+        return redirect('order_detail', order_number=order.order_number)
+
+    if request.method == 'POST':
+        form = RefundRequestForm(request.POST, order_item=item)
+        if form.is_valid():
+            refund_request = form.save(commit=False)
+            refund_request.order = order
+            refund_request.order_item = item
+            refund_request.user = request.user
+            refund_request.save()
+            messages.success(request, 'Your refund request has been submitted.')
+            return redirect('order_detail', order_number=order.order_number)
+    else:
+        form = RefundRequestForm(order_item=item)
+
+    context = {'order': order, 'item': item, 'form': form}
+    return render(request, 'orders/refund_request_form.html', context)
 
 
 @login_required

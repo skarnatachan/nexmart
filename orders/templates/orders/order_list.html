@@ -14,7 +14,7 @@
                         {% for order in orders %}
                             <tr class="border-t border-default bg-neutral-primary-soft">
                                 <td class="px-4 py-3"><a href="{% url 'order_detail' order.order_number %}" class="link">{{ order.order_number }}</a></td>
-                                <td class="px-4 py-3">{{ order.created_at|date:"M d, Y" }}</td>
+                                <td class="px-4 py-3">{{ order.order_date|date:"M d, Y" }}</td>
                                 <td class="px-4 py-3">$ {{ order.total|intcomma }}</td>
                                 <td class="px-4 py-3">{{ order.get_status_display }}</td>
                             </tr>

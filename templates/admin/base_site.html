@@ -10,7 +10,13 @@
 {% endif %}
 {% endblock %}
 
-{% block nav-global %}{% endblock %}
+{% block nav-global %}
+{% if user.is_staff %}
+<div style="padding: 10px 40px; border-top: 1px solid rgba(255,255,255,.15);">
+    <a href="{% url 'dashboard' %}">Support Dashboard</a>
+</div>
+{% endif %}
+{% endblock %}
 
 {% block extrastyle %}
 {{ block.super }}

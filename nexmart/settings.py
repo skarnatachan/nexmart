@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "carts.apps.CartsConfig",
     "orders.apps.OrdersConfig",
     "admin_honeypot",
+    "support.apps.SupportConfig"
 ]
 
 MIDDLEWARE = [
@@ -266,6 +267,9 @@ SESSION_EXPIRE_SECONDS = 900
 SESSION_EXPIRE_AFTER_LAST_ACTIVITY = True
 SESSION_TIMEOUT_REDIRECT = 'login'  # None -> LOGIN_URL with ?next=
 
+# Claude API Key setting
+CLAUDE_API_KEY= env("CLAUDE_API_KEY", default="")
+CLAUDE_MODEL = env("CLAUDE_MODEL", default="claude-sonnet-5-5")
 
 # Production hardening (behind the Elastic Beanstalk load balancer).
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])  # e.g. https://shop.example.com

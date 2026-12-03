@@ -62,7 +62,8 @@ def register(request):
             return redirect('activation_sent')
     else:
         form = RegistrationForm()
-    return render(request, 'account/register.html', {'form': form})
+    context = {'form': form}
+    return render(request, 'account/register.html', context)
 
 
 class CustomLogoutView(LogoutView):
@@ -97,7 +98,8 @@ def activate(request, uidb64, token):
                 user.email,
             )
 
-    return render(request, 'account/activation_complete.html', {'activated': activated})
+    context = {'activated': activated}
+    return render(request, 'account/activation_complete.html', context)
 
 
 def resend_activation(request):
@@ -110,7 +112,8 @@ def resend_activation(request):
             return redirect('activation_sent')
     else:
         form = ResendActivationForm()
-    return render(request, 'account/resend_activation_form.html', {'form': form})
+    context = {'form': form}
+    return render(request, 'account/resend_activation_form.html', context)
 
 
 def activation_sent(request):
@@ -203,6 +206,5 @@ def profile(request):
         user_form = UserUpdateForm(instance=request.user)
         profile_form = UserProfileForm(instance=user_profile)
 
-    return render(request, 'account/profile.html', {
-        'user_form': user_form, 'profile_form': profile_form, 'user_profile': user_profile,
-    })
+    context = {'user_form': user_form, 'profile_form': profile_form, 'user_profile': user_profile}
+    return render(request, 'account/profile.html', context)

@@ -1,43 +1,133 @@
 {% load humanize %}
-        <div class="grid gap-6 lg:grid-cols-5 lg:gap-8">
-            <div class="rounded-base border border-default bg-neutral-primary-soft p-6 sm:p-8 lg:col-span-3">
-                <h2 class="mb-4 text-lg font-semibold text-heading">Items ordered</h2>
-                <ul class="divide-y divide-default">
-                    {% for item in order.items.all %}
-                        <li class="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                            {% if item.product.product_image %}
-                                <img src="{{ item.product.product_image.url }}" alt="{{ item.product_name }}"
-                                     class="h-10 w-10 shrink-0 rounded-base border border-default object-cover"/>
-                            {% else %}
-                                <div class="h-10 w-10 shrink-0 rounded-base border border-default bg-neutral-secondary-medium"></div>
-                            {% endif %}
-                            <div class="min-w-0 flex-1 text-sm">
-                                <p class="font-medium text-heading">{{ item.product_name }}</p>
-                                <p class="text-xs text-body-subtle">Size: {{ item.size }} · Color: {{ item.color|title }} · Qty: {{ item.quantity }}</p>
-                            </div>
-                            <p class="whitespace-nowrap text-sm font-semibold text-heading">$ {{ item.sub_total|intcomma }}</p>
-                        </li>
-                    {% endfor %}
-                </ul>
-            </div>
-
-            <div class="space-y-6 lg:col-span-2">
-                <div class="rounded-base border border-default bg-neutral-primary-soft p-6">
-                    <h2 class="mb-3 text-lg font-semibold text-heading">Shipping to</h2>
-                    <address class="space-y-0.5 text-sm not-italic text-body">
-                        <p class="font-medium text-heading">{{ order.full_name }}</p>
-                        <p>{{ order.address }}</p>
-                        <p>{{ order.city }}, {{ order.country }} {{ order.zip_code }}</p>
-                        <p>{{ order.phone_number }}</p>
-                    </address>
-                </div>
-                <div class="rounded-base border border-default bg-neutral-primary-soft p-6">
-                    <h2 class="mb-3 text-lg font-semibold text-heading">Summary</h2>
-                    <div class="flex justify-between text-body"><span>Sub Total</span><span>$ {{ order.subtotal|intcomma }}</span></div>
-                    <div class="mt-2 flex justify-between text-body"><span>Tax</span><span>$ {{ order.tax_total|intcomma }}</span></div>
-                    <div class="mt-2 flex justify-between border-t border-default pt-2 text-heading">
-                        <span class="font-semibold">Grand Total</span><span class="font-semibold">$ {{ order.total|intcomma }}</span>
+<div class="grid gap-6 lg:grid-cols-5 lg:gap-8">
+    <div class="rounded-base border border-default bg-neutral-primary-soft p-6 sm:p-8 lg:col-span-3">
+        <h2 class="mb-4 text-lg font-semibold text-heading">Items ordered</h2>
+        <ul class="divide-y divide-default">
+            {% for item in order.items.all %}
+                <li class="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                    {% if item.product.product_image %}
+                        <img src="{{ item.product.product_image.url }}" alt="{{ item.product_name }}"
+                             class="h-10 w-10 shrink-0 rounded-base border border-default object-cover"/>
+                    {% else %}
+                        <div class="h-10 w-10 shrink-0 rounded-base border border-default bg-neutral-secondary-medium"></div>
+                    {% endif %}
+                    <div class="min-w-0 flex-1 text-sm">
+                        <p class="font-medium text-heading">{{ item.product_name }}</p>
+                        <p class="text-xs text-body-subtle">Size: {{ item.size }} · Color: {{ item.color|title }} ·
+                            Qty: {{ item.quantity }}</p>
                     </div>
-                </div>
+                    <div class="flex shrink-0 flex-col items-end gap-1.5">
+                        <p class="whitespace-nowrap text-sm font-semibold text-heading">
+                            $ {{ item.sub_total|intcomma }}</p>
+                        {% if item.active_refund_request %}
+                            <p class="text-xs font-medium text-body-subtle">
+                                Refund {{ item.active_refund_request.get_status_display }}
+                                ({{ item.active_refund_request.quantity }}
+                                unit{{ item.active_refund_request.quantity|pluralize }})
+                            </p>
+                        {% elif item.can_refund %}
+                            <a href="{% url 'refund_request_create' order.order_number item.id %}"
+                               class="btn-secondary px-3 py-1.5 text-xs">Refund</a>
+                        {% endif %}
+                    </div>
+                </li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <div class="space-y-6 lg:col-span-2">
+        <div class="rounded-base border border-default bg-neutral-primary-soft p-6">
+            <h2 class="mb-3 text-lg font-semibold text-heading">Shipping to</h2>
+            <address class="space-y-0.5 text-sm not-italic text-body">
+                <p class="font-medium text-heading">{{ order.full_name }}</p>
+                <p>{{ order.address }}</p>
+                <p>{{ order.city }}, {{ order.country }} {{ order.zip_code }}</p>
+                <p>{{ order.phone_number }}</p>
+            </address>
+        </div>
+        {% if order.has_tracking %}
+            <div class="rounded-base border border-default bg-neutral-primary-soft p-6">
+                <h2 class="mb-3 text-lg font-semibold text-heading">Shipment tracking</h2>
+                <dl class="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                        <dt class="text-xs uppercase text-body-subtle">Carrier</dt>
+                        <dd class="mt-0.5 font-medium text-heading">{{ order.carrier }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs uppercase text-body-subtle">Tracking #</dt>
+                        <dd class="mt-0.5 break-all font-medium text-heading">{{ order.tracking_number }}</dd>
+                    </div>
+                </dl>
+                {% with data=order.tracking_data %}
+                    {% if data %}
+                        <div class="mt-4 flex items-start gap-3 border-t border-default pt-4">
+                                    <span class="mt-1 h-2.5 w-2.5 shrink-0 rounded-full
+                                        {% if data.status == 'delivered' %}bg-success{% else %}bg-brand{% endif %}"></span>
+                            <div>
+                                <p class="text-sm font-medium text-heading">{{ data.get_status_display }}</p>
+                                {% if data.last_location %}
+                                    <p class="text-xs text-body-subtle">{{ data.last_location }}</p>{% endif %}
+                                {% if data.estimated_delivery %}<p class="mt-0.5 text-xs text-body">Estimated
+                                    delivery: {{ data.estimated_delivery }}</p>{% endif %}
+                                {% if data.delay_reason %}<p class="mt-0.5 text-xs text-fg-danger-strong">
+                                    Delay: {{ data.delay_reason }}</p>{% endif %}
+                                <p class="mt-0.5 text-xs text-body-subtle">
+                                    Updated {{ data.last_update|date:"M d, Y H:i" }}</p>
+                            </div>
+                        </div>
+                    {% else %}
+                        <p class="mt-4 text-sm text-body-subtle">No tracking updates yet.</p>
+                    {% endif %}
+                {% endwith %}
+            </div>
+        {% endif %}
+        <div class="rounded-base border border-default bg-neutral-primary-soft p-6">
+            <h2 class="mb-3 text-lg font-semibold text-heading">Summary</h2>
+            <div class="flex justify-between text-body">
+                <span>Sub Total</span><span>$ {{ order.subtotal|intcomma }}</span></div>
+            <div class="mt-2 flex justify-between text-body">
+                <span>Tax</span><span>$ {{ order.tax_total|intcomma }}</span></div>
+            <div class="mt-2 flex justify-between border-t border-default pt-2 text-heading">
+                <span class="font-semibold">Grand Total</span><span
+                    class="font-semibold">$ {{ order.total|intcomma }}</span>
             </div>
         </div>
+    </div>
+</div>
+
+{% if order.refund_requests.exists %}
+    <div class="mt-6 rounded-base border border-default bg-neutral-primary-soft p-6 sm:p-8">
+        <h2 class="mb-4 text-lg font-semibold text-heading">Refund history</h2>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead>
+                <tr class="border-b border-default text-xs uppercase text-body-subtle">
+                    <th class="py-2 pr-4">Item</th>
+                    <th class="py-2 pr-4">Qty</th>
+                    <th class="py-2 pr-4">Reason</th>
+                    <th class="py-2 pr-4">Status</th>
+                    <th class="py-2">Requested on</th>
+                </tr>
+                </thead>
+                <tbody class="divide-y divide-default">
+                {% for refund in order.refund_requests.all %}
+                    <tr>
+                        <td class="py-2.5 pr-4 text-heading">{{ refund.order_item.product_name }}</td>
+                        <td class="py-2.5 pr-4 text-body">{{ refund.quantity }}</td>
+                        <td class="max-w-xs py-2.5 pr-4 text-body-subtle">{{ refund.reason }}</td>
+                        <td class="py-2.5 pr-4">
+                                        <span class="inline-flex items-center rounded-base px-2 py-1 text-xs font-medium
+                                            {% if refund.status == 'approved' %}bg-success-soft text-fg-success
+                                            {% elif refund.status == 'reject' %}bg-danger-soft text-fg-danger-strong
+                                            {% else %}bg-warning-soft text-fg-warning{% endif %}">
+                                            {{ refund.get_status_display }}
+                                        </span>
+                        </td>
+                        <td class="py-2.5 whitespace-nowrap text-body-subtle">{{ refund.refund_date|date:"M d, Y H:i" }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endif %}

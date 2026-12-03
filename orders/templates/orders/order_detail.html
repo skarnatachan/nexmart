@@ -6,7 +6,7 @@
     <section class="py-4 antialiased md:py-8">
         <div class="mb-8 rounded-base border border-default bg-neutral-primary-soft p-6 text-center sm:p-8">
             <h1 class="text-2xl font-bold text-heading">Order {{ order.order_number }}</h1>
-            <p class="mt-2 text-sm text-body">Placed on {{ order.created_at|date:"M d, Y H:i" }}</p>
+            <p class="mt-2 text-sm text-body">Placed on {{ order.order_date|date:"M d, Y H:i" }}</p>
             <dl class="mx-auto mt-6 grid max-w-3xl gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
                 <div class="rounded-base bg-neutral-secondary-medium p-3">
                     <dt class="text-xs uppercase text-body-subtle">Order status</dt>
@@ -14,7 +14,8 @@
                 </div>
                 <div class="rounded-base bg-neutral-secondary-medium p-3">
                     <dt class="text-xs uppercase text-body-subtle">Payment</dt>
-                    <dd class="mt-1 font-semibold text-heading">{{ order.get_payment_method_display }} · {{ order.get_payment_status_display }}</dd>
+                    <dd class="mt-1 font-semibold text-heading">{{ order.get_payment_method_display }}
+                        · {{ order.get_payment_status_display }}</dd>
                 </div>
                 <div class="rounded-base bg-neutral-secondary-medium p-3">
                     <dt class="text-xs uppercase text-body-subtle">Total</dt>
@@ -36,6 +37,58 @@
 
         {% include 'orders/_order_body.html' %}
 
+        <div id="get-help-section"
+             class="mt-6 rounded-base border border-default bg-neutral-primary-soft p-6 text-center sm:p-8">
+            <h2 class="text-lg font-semibold text-heading">Need help with this order?</h2>
+            <p class="mx-auto mt-2 max-w-md text-sm text-body">
+                If you have questions about delivery, payment, or a refund for this order, our support team is ready to
+                help.
+            </p>
+            <button type="button" id="get-help-btn" class="btn-secondary mt-4 cursor-pointer">Get Help</button>
+        </div>
+
+        <div id="help-chat-section"
+             class="mt-6 hidden rounded-base border border-default bg-neutral-primary-soft p-4 sm:p-6">
+            <div class="flex items-center justify-between border-b border-default pb-3">
+                <div>
+                    <h2 class="flex items-center gap-2 text-lg font-semibold text-heading">
+                        Chat with support
+                        <span class="relative flex h-2.5 w-2.5" title="Support is online 24/7"
+                              aria-label="Support is online 24/7" role="img">
+                            <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-75"></span>
+                            <span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-success"></span>
+                        </span>
+                    </h2>
+                    <p class="text-xs text-body-subtle">Order {{ order.order_number }}</p>
+                </div>
+                <button type="button" id="close-chat-btn" aria-label="Close chat"
+                        class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-base text-body-subtle hover:bg-neutral-secondary-medium">
+                    <svg class="h-4 w-4" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none"
+                         viewBox="0 0 14 14">
+                        <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M1 1l6 6m0 0 6 6M7 7l6-6M7 7l-6 6"/>
+                    </svg>
+                </button>
+            </div>
+            <div id="chat-messages" class="mt-4 flex h-72 flex-col gap-3 overflow-y-auto pr-1">
+                <div class="flex items-start gap-2">
+                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-tertiary-medium text-xs font-semibold text-body">NM</span>
+                    <div class="max-w-[80%] rounded-base bg-neutral-secondary-medium px-3 py-2 text-sm text-heading">
+                        👋 Hello! I am OrderAssist. How can we help you with order
+                        <strong>{{ order.order_number }}</strong> today?
+                    </div>
+                </div>
+            </div>
+            <form id="chat-form" class="mt-4 flex gap-2" data-chat-url="{% url 'chat' order.order_number %}">
+                {% csrf_token %}
+                <label for="chat-input" class="sr-only">Type your message</label>
+                <input type="text" id="chat-input" class="input" placeholder="Type your message..." autocomplete="off">
+                <button type="submit" class="btn-primary cursor-pointer">Send</button>
+            </form>
+            <p class="mt-3 text-center text-xs text-body-subtle">
+                Prefer email? <a href="{{ support_mailto }}" class="link">Contact support</a>
+            </p>
+        </div>
         <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
             <a href="{% url 'order_list' %}" class="btn-secondary text-center">&larr; Back to my orders</a>
             {% if order.can_cancel %}
@@ -47,3 +100,5 @@
         </div>
     </section>
 {% endblock content %}
+{% block modals %}{% load static %}
+    <script src="{% static 'js/help-chat.js' %}"></script>{% endblock modals %}
