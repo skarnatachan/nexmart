@@ -220,3 +220,7 @@ if not DEBUG:
     SECURE_SSL_REDIRECT = USE_HTTPS
     SECURE_HSTS_SECONDS = 31536000 if USE_HTTPS else 0
     SECURE_CONTENT_TYPE_NOSNIFF = True
+    # Behind the Caddy reverse proxy, TLS is terminated before Django; trust its X-Forwarded-Proto
+    # header so request.is_secure() and SECURE_SSL_REDIRECT work (no redirect loop).
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    USE_X_FORWARDED_HOST = False

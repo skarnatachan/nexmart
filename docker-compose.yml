@@ -1,0 +1,89 @@
+# Production stack for NexMart. Run from the repo root on the VPS:
+#   docker compose --env-file .env up -d --build
+# Requires the external "proxy" network (see deploy/proxy/) and a populated .env.
+
+name: nexmart
+
+x-app: &app
+  build: .
+  image: nexmart:latest
+  restart: unless-stopped
+  env_file: .env
+  environment: &app-env
+    DEBUG: "False"
+    DATABASE_URL: postgres://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}
+    CELERY_BROKER_URL: redis://redis:6379/0
+  volumes:
+    - media:/app/media
+    - chroma:/app/chroma_db
+    - hfcache:/home/app/.cache
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web:
+    <<: *app
+    container_name: nexmart-web
+    # ONE process, many threads: support/event_queue.py keeps SSE subscribers in process
+    # memory, so a second gunicorn worker process would never see events published in the first.
+    command: >
+      gunicorn nexmart.wsgi:application
+      --bind 0.0.0.0:8000
+      --workers 1 --worker-class gthread --threads 16
+      --timeout 120 --graceful-timeout 30
+      --access-logfile -
+    environment:
+      <<: *app-env
+      RUN_MIGRATIONS: "1"
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -H 'Host: ${APP_DOMAIN}' -H 'X-Forwarded-Proto: https' http://localhost:8000/ -o /dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks: [default, proxy]
+
+  worker:
+    <<: *app
+    container_name: nexmart-worker
+    command: celery -A nexmart worker --loglevel=info --concurrency=2
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+
+volumes:
+  pgdata:
+  chroma:
+  hfcache:
+  media:
+    name: nexmart_media   # referenced by name from the Caddy container
+
+networks:
+  proxy:
+    external: true

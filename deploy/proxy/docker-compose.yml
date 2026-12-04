@@ -1,0 +1,31 @@
+# Shared reverse proxy for every app on the VPS. Deploy once to ~/proxy/ on the server.
+# Prereq:  docker network create proxy
+#          (NexMart stack must have been started once so the nexmart_media volume exists)
+name: proxy
+
+services:
+  caddy:
+    image: caddy:2
+    container_name: caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+      - nexmart_media:/srv/nexmart/media:ro
+    networks: [proxy]
+
+volumes:
+  caddy_data:
+  caddy_config:
+  nexmart_media:
+    external: true
+    name: nexmart_media
+
+networks:
+  proxy:
+    external: true

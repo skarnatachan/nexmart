@@ -51,9 +51,13 @@ Everything runs locally:
 - **Static files**: WhiteNoise `CompressedStaticFilesStorage`.
 - **Production hardening** (`SECURE_*`, secure cookies) only applies when `DEBUG=False`, and `ADMIN_URL` is required then.
 
-### Migrations are not committed
+### Migrations are committed
 
-`*/migrations/` is gitignored (deliberate choice per commit history, not an oversight). If you add/change a model, run `makemigrations` locally - don't expect migration files to already exist in git history or to diff them in PRs.
+`*/migrations/` used to be gitignored; that was reversed for deployment because the Docker image runs `migrate` on start and needs the migration files. After changing a model run `makemigrations` and commit the result.
+
+### Deployment (Docker, VPS)
+
+`Dockerfile`, `docker-compose.yml` (db, redis, web, worker), `.env.production.example`, `deploy/proxy/` (shared Caddy reverse proxy), `deploy/backup.sh`, `.github/workflows/deploy.yml`. Gunicorn must stay at `--workers 1` (threads only): `support/event_queue.py` keeps SSE subscribers in process memory. Chroma data lives at `/app/chroma_db` (volume).
 
 ### Async tasks (Celery)
 

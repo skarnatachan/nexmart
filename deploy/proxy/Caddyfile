@@ -1,0 +1,37 @@
+{
+	# Let's Encrypt registration / expiry notices
+	email setiawankchan@gmail.com
+}
+
+nexmart.djangoloka.com {
+	encode zstd gzip
+
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+
+	# User uploads (product images, profile photos) straight from the shared volume
+	handle_path /media/* {
+		root * /srv/nexmart/media
+		file_server
+	}
+
+	handle {
+		# flush_interval -1 => never buffer, required for the SSE stream (/support/.../stream)
+		reverse_proxy nexmart-web:8000 {
+			flush_interval -1
+		}
+	}
+}
+
+# Add one block per additional app, e.g.:
+# app2.djangoloka.com {
+# 	reverse_proxy app2-web:8000
+# }
+
+# Bare domain -> portfolio landing page (replace with a static site/app later)
+djangoloka.com, www.djangoloka.com {
+	redir https://nexmart.djangoloka.com{uri} temporary
+}
