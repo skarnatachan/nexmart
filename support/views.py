@@ -1,5 +1,6 @@
 import json
 import queue
+from django.conf import settings
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import login_required
 from django.db.models import Exists, OuterRef, Prefetch
@@ -10,6 +11,7 @@ from .agents import run_support_agent
 from .models import AgentLog, Conversation, Message
 from orders.models import Order
 from .event_queue import subscribe, unsubscribe
+from .ratelimit import check_chat_limit
 
 
 @login_required
@@ -32,7 +34,15 @@ def chat(request, order_number):
         user_message = data.get("messages")
         if not user_message:
             return JsonResponse({"error": "Empty message"}, status=400)
+        if not isinstance(user_message, str) or len(user_message) > settings.SUPPORT_CHAT_MAX_CHARS:
+            return JsonResponse({"error": f"Messages are limited to {settings.SUPPORT_CHAT_MAX_CHARS} characters."}, status=400)
         order = get_object_or_404(Order, order_number=order_number, user=request.user)
+        retry_after = check_chat_limit(request.user.id)
+        if retry_after is not None:
+            response = JsonResponse(
+                {"error": "You are sending messages too quickly. Please wait a moment and try again."}, status=429)
+            response["Retry-After"] = str(retry_after)
+            return response
         conversation, created = Conversation.objects.get_or_create(user=request.user, order=order)
         Message.objects.create(conversation=conversation, role="user", content=user_message)
         # send user message and conversation to LLM

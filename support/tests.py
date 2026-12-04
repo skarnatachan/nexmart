@@ -1,6 +1,9 @@
+import json
+from types import SimpleNamespace as NS
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.core.cache import cache
+from django.test import Client, TestCase, override_settings
 
 from account.models import User
 from orders.models import Order, OrderItem, RefundRequest
@@ -260,3 +263,52 @@ class ConversationStreamTests(TestCase):
             self.assertEqual((second["type"], second["role"]), ("message", "user"))
         finally:
             unsubscribe(self.conv.id, q)
+
+
+@override_settings(SUPPORT_CHAT_RATE_LIMITS=[(60, 2)], SUPPORT_CHAT_MAX_CHARS=50)
+class ChatRateLimitTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.alice = _make_user(1)
+        self.order = _make_order(self.alice)
+        self.url = f"/support/chat/{self.order.order_number}/"
+        self.client.force_login(self.alice)
+
+    def _post(self, text="hi", client=None):
+        reply = NS(stop_reason="end_turn", content=[NS(type="text", text="ok")])
+        with patch("support.agents.client.messages.create", return_value=reply) as create:
+            response = (client or self.client).post(
+                self.url, data=json.dumps({"messages": text}), content_type="application/json")
+        return response, create
+
+    def test_blocks_after_limit_without_calling_claude(self):
+        for _ in range(2):
+            self.assertEqual(self._post()[0].status_code, 200)
+        response, create = self._post()
+        self.assertEqual(response.status_code, 429)
+        self.assertGreater(int(response["Retry-After"]), 0)
+        create.assert_not_called()
+        self.assertEqual(Message.objects.filter(role="user").count(), 2)
+
+    def test_limit_is_per_user(self):
+        bob = _make_user(2)
+        for _ in range(3):
+            self._post()
+        other = Client()
+        other.force_login(bob)
+        self.url = f"/support/chat/{_make_order(bob).order_number}/"
+        self.assertEqual(self._post(client=other)[0].status_code, 200)
+
+    def test_rejects_oversized_message_without_counting_it(self):
+        response, create = self._post("x" * 51)
+        self.assertEqual(response.status_code, 400)
+        create.assert_not_called()
+        for _ in range(2):
+            self.assertEqual(self._post()[0].status_code, 200)
+
+    def test_foreign_order_404_does_not_consume_quota(self):
+        bob_order = _make_order(_make_user(2))
+        self.url = f"/support/chat/{bob_order.order_number}/"
+        for _ in range(3):
+            self.assertEqual(self._post()[0].status_code, 404)

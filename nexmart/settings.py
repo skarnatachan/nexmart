@@ -213,6 +213,18 @@ SESSION_TIMEOUT_REDIRECT = None  # None -> LOGIN_URL with ?next=
 CLAUDE_API_KEY= env("CLAUDE_API_KEY", default="")
 CLAUDE_MODEL = env("CLAUDE_MODEL", default="claude-sonnet-5-5")
 
+# Support chat rate limit, per user: (window_seconds, max_requests). Every chat POST can cost
+# several Claude calls, so keep these low.
+SUPPORT_CHAT_RATE_LIMITS = [(60, 8), (86400, 100)]
+SUPPORT_CHAT_MAX_CHARS = 2000
+
+# Cache (used by the rate limiter). Shared Redis in Docker (CACHE_REDIS_URL), else per-process memory.
+_cache_redis_url = env("CACHE_REDIS_URL", default="")
+if _cache_redis_url:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": _cache_redis_url}}
+else:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+
 # Production hardening (only when DEBUG=False).
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])  # e.g. https://shop.example.com
 if not DEBUG:

@@ -100,6 +100,7 @@
             if (response.ok) {
                 replyText = data.reply;
             } else {
+                if (response.status === 429 || response.status === 400) replyText = data.error || replyText;
                 console.error('Chat request failed:', response.status, data);
             }
         } catch (error) {
