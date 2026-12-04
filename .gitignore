@@ -182,8 +182,6 @@ cython_debug/
 .idea/**/dictionaries
 .idea/**/shelf
 
-# AWS User-specific
-.idea/**/aws.xml
 
 # Generated files
 .idea/**/contentModel.xml
@@ -291,5 +289,3 @@ package-lock.json
 # Django migrations (per app)
 */migrations/
 
-# Elastic Beanstalk deploy bundles
-.elasticbeanstalk/app_versions/
