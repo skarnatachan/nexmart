@@ -207,7 +207,7 @@ ADMIN_HONEYPOT_EMAIL_ADMINS = env.bool("ADMIN_HONEYPOT_EMAIL_ADMINS", default=Fa
 # Log users out after 15 minutes of inactivity (django-session-timeout; logged-in users only).
 SESSION_EXPIRE_SECONDS = 900
 SESSION_EXPIRE_AFTER_LAST_ACTIVITY = True
-SESSION_TIMEOUT_REDIRECT = 'login'  # None -> LOGIN_URL with ?next=
+SESSION_TIMEOUT_REDIRECT = None  # None -> LOGIN_URL with ?next=
 
 # Claude API Key setting
 CLAUDE_API_KEY= env("CLAUDE_API_KEY", default="")
