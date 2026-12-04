@@ -3,6 +3,8 @@ name: Test and deploy
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
 
 jobs:
   test:
@@ -23,6 +25,8 @@ jobs:
 
   deploy:
     needs: test
+    # Pull requests only run the tests; only a push to main deploys.
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - name: Deploy over SSH
