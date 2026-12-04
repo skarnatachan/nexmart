@@ -10,7 +10,6 @@ __pycache__
 db.sqlite3
 media
 staticfiles
-chroma_db
 node_modules
 ExternalData
 deploy

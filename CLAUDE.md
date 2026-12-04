@@ -57,7 +57,7 @@ Everything runs locally:
 
 ### Deployment (Docker, VPS)
 
-`Dockerfile`, `docker-compose.yml` (db, redis, web, worker), `.env.production.example`, `deploy/proxy/` (shared Caddy reverse proxy), `deploy/backup.sh`, `.github/workflows/deploy.yml`. Gunicorn must stay at `--workers 1` (threads only): `support/event_queue.py` keeps SSE subscribers in process memory. Chroma data lives at `/app/chroma_db` (volume).
+`Dockerfile`, `docker-compose.yml` (db, redis, web, worker), `.env.production.example`, `deploy/proxy/` (shared Caddy reverse proxy), `deploy/backup.sh`, `.github/workflows/deploy.yml`. Gunicorn must stay at `--workers 1` (threads only): `support/event_queue.py` keeps SSE subscribers in process memory.
 
 ### Async tasks (Celery)
 

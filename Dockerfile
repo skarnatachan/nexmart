@@ -18,8 +18,8 @@ RUN pip install -r requirements.txt
 
 COPY --chown=app:app . .
 RUN chmod +x docker/entrypoint.sh \
-    && mkdir -p /app/media /app/staticfiles /app/chroma_db /home/app/.cache \
-    && chown -R app:app /app/media /app/staticfiles /app/chroma_db /home/app
+    && mkdir -p /app/media /app/staticfiles \
+    && chown -R app:app /app/media /app/staticfiles /home/app
 
 USER app
 ENTRYPOINT ["/app/docker/entrypoint.sh"]

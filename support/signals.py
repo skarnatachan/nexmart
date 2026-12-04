@@ -15,7 +15,7 @@ def _stamp(dt):
 @receiver(post_save, sender=AgentLog)
 def publish_agent_log(sender, instance, created, **kwargs):
     """Push every new agent log row to live conversation_detail pages (SSE).
-    Covers both support/agents.py and support/langchain_agents.py without touching their call sites."""
+    Covers every agent in support/agents.py without touching their call sites."""
     if not created:
         return
     event = {

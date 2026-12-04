@@ -15,8 +15,6 @@ x-app: &app
     CELERY_BROKER_URL: redis://redis:6379/0
   volumes:
     - media:/app/media
-    - chroma:/app/chroma_db
-    - hfcache:/home/app/.cache
 
 services:
   db:
@@ -79,8 +77,6 @@ services:
 
 volumes:
   pgdata:
-  chroma:
-  hfcache:
   media:
     name: nexmart_media   # referenced by name from the Caddy container
 
