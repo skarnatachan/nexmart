@@ -29,13 +29,14 @@ There is no linter/formatter configured in this repo.
 
 ## Architecture
 
-Five first-party apps plus one vendored app, wired together through Django signals and context processors rather than direct calls — look for the connection, not just the app, when tracing a flow.
+Six first-party apps plus one vendored app, wired together through Django signals and context processors rather than direct calls — look for the connection, not just the app, when tracing a flow.
 
 - **account** – custom user model (`account.User`, email as `USERNAME_FIELD`) plus `UserProfile` (shipping address, photo, etc.). `AUTH_USER_MODEL = "account.User"`. A `post_save` signal auto-creates a `UserProfile` for every new `User` (`account/signals.py`).
 - **category** – just `Category`. Exposes `nav_categories` via a context processor wired into every template for site-wide nav.
 - **store** – `Product` (variants keyed by `(product_name, size, color)` with `unique_together`), `Size`, `Color`, `Review` (one per user per product, half-star ratings), `Tax`. `Product.variants()` finds sibling size/color variants of the same product.
 - **carts** – `Cart`/`CartItem`. A cart belongs to a session (`cart_id` from `carts.models.get_cart_id`) until the user logs in, then `user_logged_in` triggers `carts/signals.py` -> `merge_session_cart`, which moves guest items onto the user's persistent cart and deletes the guest cart. `carts/context_processors.py` computes cart totals (with tax) for the nav on every request.
 - **orders** – `Order`/`OrderItem` (`OrderItem` snapshots product name/price/size/color at purchase time, so later edits to `Product` don't change historical orders) and `RefundRequest`. PayPal Orders v2 integration is a hand-rolled client in `orders/paypal.py` (stdlib `urllib` only, no SDK). `Order.cancel()` is the only place stock is restored, and only when the order was in `new` status (stock is taken when the order moves from `awaiting_payment` to `new`, not before).
+- **support** – AI customer support built on the Anthropic SDK (`CLAUDE_API_KEY`, `CLAUDE_MODEL` in settings). `support/agents.py` runs three chained tool-use agents: support agent (`run_support_agent`, driven by `chat` view) -> `escalate_to_manager` -> manager agent -> `assess_fraud_risk` -> risk agent. Tool implementations live in `support/tools.py`; every customer-facing tool is scoped to the authenticated user (injected server-side, never model-chosen) and returns the same "not found" error for missing vs. someone else's orders. Each step writes an `AgentLog` row; `support/signals.py` pushes new `AgentLog`/`Message` rows to the staff dashboard live over SSE (`conversation_stream`) via the in-memory `support/event_queue.py`. No ChromaDB/LangChain code exists yet despite those packages in `requirements.txt`.
 - **admin_honeypot** – vendored third-party app (not in `requirements.txt`; lives fully in-repo under `admin_honeypot/`, see `LICENSE-NOTICE.txt`). Treat it as external code; don't "clean it up" as if it were project code.
 
 ### Admin honeypot routing
@@ -57,7 +58,9 @@ Everything runs locally:
 
 ### Deployment (Docker, VPS)
 
-`Dockerfile`, `docker-compose.yml` (db, redis, web, worker), `.env.production.example`, `deploy/proxy/` (shared Caddy reverse proxy), `deploy/backup.sh`, `.github/workflows/deploy.yml`. Gunicorn must stay at `--workers 1` (threads only): `support/event_queue.py` keeps SSE subscribers in process memory.
+`Dockerfile`, `docker-compose.yml` (db, redis, web, worker), `.env.production.example`, `deploy/proxy/` (shared Caddy reverse proxy, one block per app subdomain, serves `/media/` from the `nexmart_media` volume), `deploy/backup.sh`, `.github/workflows/deploy.yml` (on push to `main`: run tests, then SSH to the VPS, `git pull` and `docker compose up -d --build`). Only the `web` service runs `migrate`/`collectstatic` (`RUN_MIGRATIONS=1` in `docker/entrypoint.sh`). Gunicorn must stay at `--workers 1` (threads only): `support/event_queue.py` keeps SSE subscribers in process memory. The Caddy proxy needs `flush_interval -1` for the SSE stream to work.
+
+Env loading: `nexmart/settings.py` reads `.env` (override with `ENV_FILE`); in Docker the vars come from compose `env_file`, and real environment variables win over the file.
 
 ### Async tasks (Celery)
 

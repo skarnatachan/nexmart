@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import os
 import environ
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -8,7 +9,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 env = environ.Env(
     DEBUG=(bool, False),
 )
-environ.Env.read_env(BASE_DIR / '.env')
+# Local dev reads .env. In Docker the vars arrive via compose `env_file` (real environment
+# variables win over the file). Set ENV_FILE=.env.production to point at another file.
+environ.Env.read_env(BASE_DIR / os.environ.get('ENV_FILE', '.env'))
 
 
 # Quick-start development settings - unsuitable for production
