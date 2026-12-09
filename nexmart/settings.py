@@ -42,7 +42,8 @@ INSTALLED_APPS = [
     "carts.apps.CartsConfig",
     "orders.apps.OrdersConfig",
     "admin_honeypot",
-    "support.apps.SupportConfig"
+    "support.apps.SupportConfig",
+    "django_extensions",
 ]
 
 MIDDLEWARE = [
@@ -83,17 +84,17 @@ WSGI_APPLICATION = "nexmart.wsgi.application"
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
 DATABASES = {
-    "default": env.db("DATABASE_URL", default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}"),
+    "default": env.db("DATABASE_URL", f"sqlite:///{BASE_DIR / 'db.sqlite3'}"),
 }
 # Local development (DEBUG=True): PostgreSQL from POSTGRESQL_DATABASE_* in .env.
-if DEBUG and env("POSTGRESQL_DATABASE_NAME", default=""):
+if DEBUG and env.str("POSTGRESQL_DATABASE_NAME", ""):
     DATABASES["default"] = {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": env("POSTGRESQL_DATABASE_NAME"),
-        "USER": env("POSTGRESQL_DATABASE_USER", default="postgres"),
-        "PASSWORD": env("POSTGRESQL_DATABASE_PASSWORD", default=""),
-        "HOST": env("POSTGRESQL_DATABASE_HOST", default="localhost"),
-        "PORT": env("POSTGRESQL_DATABASE_PORT", default="5432"),
+        "USER": env.str("POSTGRESQL_DATABASE_USER", "postgres"),
+        "PASSWORD": env.str("POSTGRESQL_DATABASE_PASSWORD", ""),
+        "HOST": env.str("POSTGRESQL_DATABASE_HOST", "localhost"),
+        "PORT": env.str("POSTGRESQL_DATABASE_PORT", "5432"),
     }
 
 
@@ -149,7 +150,7 @@ STORAGES = {
 
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 EMAIL_HOST = env("EMAIL_HOST")
-EMAIL_PORT = env.int("EMAIL_PORT", default=587)
+EMAIL_PORT = env.int("EMAIL_PORT", 587)
 EMAIL_USE_TLS = True
 EMAIL_HOST_USER = env("EMAIL_HOST_USER")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD")
@@ -172,8 +173,8 @@ LOGGING = {
 # Celery
 # https://docs.celeryq.dev/en/stable/django/first-steps-with-django.html
 
-CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://localhost:6379/0")
-CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default=CELERY_BROKER_URL)
+CELERY_BROKER_URL = env.str("CELERY_BROKER_URL", "redis://localhost:6379/0")
+CELERY_RESULT_BACKEND = env.str("CELERY_RESULT_BACKEND", CELERY_BROKER_URL)
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
@@ -190,18 +191,18 @@ LOGIN_REDIRECT_URL = "home"
 LOGOUT_REDIRECT_URL = "home"
 
 # PayPal (sandbox by default). Credentials come from .env.
-PAYPAL_CLIENT_ID = env("PAYPAL_CLIENT_ID", default="")
-PAYPAL_SECRET_KEY = env("PAYPAL_SECRET_KEY", default="")
-PAYPAL_API_BASE = env("PAYPAL_API_BASE", default="https://api-m.sandbox.paypal.com")
-PAYPAL_CURRENCY = env("PAYPAL_CURRENCY", default="USD")
+PAYPAL_CLIENT_ID = env.str("PAYPAL_CLIENT_ID", "")
+PAYPAL_SECRET_KEY = env.str("PAYPAL_SECRET_KEY", "")
+PAYPAL_API_BASE = env.str("PAYPAL_API_BASE", "https://api-m.sandbox.paypal.com")
+PAYPAL_CURRENCY = env.str("PAYPAL_CURRENCY", "USD")
 
 
 # Admin security: /admin/ is a honeypot (fake login that logs attempts); the real admin lives at a secret path.
-ADMIN_URL = env("ADMIN_URL", default="").strip("/")
+ADMIN_URL = env.str("ADMIN_URL", "").strip("/")
 if not ADMIN_URL and not DEBUG:
     raise RuntimeError("Set ADMIN_URL in the environment to a hard-to-guess path (e.g. ADMIN_URL=my-secret-panel).")
 ADMIN_URL = ADMIN_URL or "manage-admin"
-ADMIN_HONEYPOT_EMAIL_ADMINS = env.bool("ADMIN_HONEYPOT_EMAIL_ADMINS", default=False)
+ADMIN_HONEYPOT_EMAIL_ADMINS = env.bool("ADMIN_HONEYPOT_EMAIL_ADMINS", False)
 
 
 # Log users out after 15 minutes of inactivity (django-session-timeout; logged-in users only).
@@ -210,8 +211,8 @@ SESSION_EXPIRE_AFTER_LAST_ACTIVITY = True
 SESSION_TIMEOUT_REDIRECT = None  # None -> LOGIN_URL with ?next=
 
 # Claude API Key setting
-CLAUDE_API_KEY= env("CLAUDE_API_KEY", default="")
-CLAUDE_MODEL = env("CLAUDE_MODEL", default="claude-sonnet-5-5")
+CLAUDE_API_KEY= env.str("CLAUDE_API_KEY", "")
+CLAUDE_MODEL = env.str("CLAUDE_MODEL", "claude-sonnet-5-5")
 
 # Support chat rate limit, per user: (window_seconds, max_requests). Every chat POST can cost
 # several Claude calls, so keep these low.
@@ -219,7 +220,7 @@ SUPPORT_CHAT_RATE_LIMITS = [(60, 8), (86400, 100)]
 SUPPORT_CHAT_MAX_CHARS = 2000
 
 # Cache (used by the rate limiter). Shared Redis in Docker (CACHE_REDIS_URL), else per-process memory.
-_cache_redis_url = env("CACHE_REDIS_URL", default="")
+_cache_redis_url = env.str("CACHE_REDIS_URL", "")
 if _cache_redis_url:
     CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": _cache_redis_url}}
 else:
@@ -229,7 +230,7 @@ else:
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])  # e.g. https://shop.example.com
 if not DEBUG:
     # Turn on once the site is served over HTTPS; otherwise logins break over http.
-    USE_HTTPS = env.bool("USE_HTTPS", default=False)
+    USE_HTTPS = env.bool("USE_HTTPS", False)
     SESSION_COOKIE_SECURE = USE_HTTPS
     CSRF_COOKIE_SECURE = USE_HTTPS
     SECURE_SSL_REDIRECT = USE_HTTPS
