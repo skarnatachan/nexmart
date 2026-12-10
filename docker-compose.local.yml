@@ -1,0 +1,10 @@
+# Local overrides for trying the production stack on your own machine.
+# Usage (from the repo root):
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml --env-file .env.docker up -d --build
+# Publishes port 8000 (no Caddy locally) and reads .env.docker instead of .env.
+services:
+  web:
+    ports: ["8000:8000"]
+    env_file: !override [.env.docker]
+  worker:
+    env_file: !override [.env.docker]
