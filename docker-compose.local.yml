@@ -2,7 +2,8 @@
 #   docker compose -f docker-compose.local.yml up -d --build
 #   docker compose -f docker-compose.local.yml down        # add -v to wipe the local DB/media
 # App settings (secret key, API keys, SMTP, ADMIN_URL) come from your .env (git-ignored); the values in
-# `environment:` below override it for Docker. DB credentials below are local-only.
+# `environment:` below override it for Docker. The Postgres name/user/password come from the
+# POSTGRESQL_DATABASE_* variables in .env (Compose reads .env automatically for ${...}).
 # No Caddy here: the app is published directly at http://localhost:8000.
 
 name: nexmart-local
@@ -14,11 +15,10 @@ x-app: &app
   env_file: .env
   environment: &app-env
     DEBUG: "False"
-    DATABASE_URL: postgres://nexmart:localpass123@db:5432/nexmart
+    DATABASE_URL: postgres://${POSTGRESQL_DATABASE_USER}:${POSTGRESQL_DATABASE_PASSWORD}@db:5432/${POSTGRESQL_DATABASE_NAME}
     CELERY_BROKER_URL: redis://redis:6379/0
     CELERY_RESULT_BACKEND: redis://redis:6379/0
     CACHE_REDIS_URL: redis://redis:6379/1
-    ALLOWED_HOSTS: localhost,127.0.0.1
     CSRF_TRUSTED_ORIGINS: http://localhost:8000
     USE_HTTPS: "False"
   volumes:
@@ -29,13 +29,13 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: nexmart
-      POSTGRES_USER: nexmart
-      POSTGRES_PASSWORD: localpass123
+      POSTGRES_DB: ${POSTGRESQL_DATABASE_NAME}
+      POSTGRES_USER: ${POSTGRESQL_DATABASE_USER}
+      POSTGRES_PASSWORD: ${POSTGRESQL_DATABASE_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U nexmart -d nexmart"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
