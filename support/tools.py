@@ -3,6 +3,8 @@ from account.models import User
 from orders.models import Order
 from django.utils import timezone
 from orders.models import RefundRequest, TrackingData
+from .rag import search_knowledge_base as rag_search
+
 
 
 # NOTE: every customer-facing tool takes the authenticated `user` (injected
@@ -110,3 +112,7 @@ def get_customer_risk_profile(user_id):
         "refund_to_order_ratio": refund_to_order_ratio
     }
 
+# wrapper function
+def search_knowledge_base(query):
+    result = rag_search(query)
+    return {"result": result}
