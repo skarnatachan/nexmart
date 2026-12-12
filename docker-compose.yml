@@ -16,6 +16,8 @@ x-app: &app
     CACHE_REDIS_URL: redis://redis:6379/1
   volumes:
     - media:/app/media
+    - chroma:/app/chroma_db            # RAG vector store (support/rag.py)
+    - hfcache:/home/app/.cache         # Chroma's downloaded embedding model
 
 services:
   db:
@@ -78,6 +80,8 @@ services:
 
 volumes:
   pgdata:
+  chroma:
+  hfcache:
   media:
     name: nexmart_media   # referenced by name from the Caddy container
 
